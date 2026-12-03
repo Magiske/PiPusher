@@ -350,6 +350,13 @@ function migrate(PDO $pdo): void
             // reports, or "WxH" in pixels (see preview_size()).
             "ALTER TABLE devices ADD COLUMN preview_res TEXT NOT NULL DEFAULT ''",
         ],
+        29 => [
+            // Screen orientation: used by layouts set to "Screen orientation" (''), and by every layout when
+            // force_orientation is on. Landscape layouts follow the screen from now on (landscape is its default).
+            "ALTER TABLE devices ADD COLUMN orientation TEXT NOT NULL DEFAULT 'landscape'",
+            'ALTER TABLE devices ADD COLUMN force_orientation INTEGER NOT NULL DEFAULT 0',
+            "UPDATE layouts SET orientation = '' WHERE orientation = 'landscape'",
+        ],
     ];
     foreach ($migrations as $v => $statements) {
         if ($v <= $version) {

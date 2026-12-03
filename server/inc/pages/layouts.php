@@ -6,7 +6,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $do = $_POST['do'] ?? '';
     if ($do === 'create') {
         $name = trim((string)($_POST['name'] ?? '')) ?: 'New layout';
-        $id = create_layout($name, (string)($_POST['orientation'] ?? 'landscape'), (string)($_POST['template'] ?? 'full'));
+        $id = create_layout($name, (string)($_POST['orientation'] ?? ''), (string)($_POST['template'] ?? 'full'));
         x('UPDATE layouts SET folder_id = ? WHERE id = ?', [$folderId, $id]);
         flash('Layout created. Add content to its zones below.');
         redirect(url(['p' => 'layout', 'id' => $id]));
@@ -106,7 +106,7 @@ page_header($current ? $current['name'] : 'Layouts', 'layouts');
       <?php endforeach; endif; ?>
     </a>
     <h3><a href="<?= url(['p' => 'layout', 'id' => $l['id']]) ?>"><?= h($l['name']) ?></a></h3>
-    <p class="muted"><?= h(PP_ORIENTATIONS[$l['orientation']] ?? $l['orientation']) ?> · <?= (int)$l['zone_count'] ?> zone(s) · <?= count(devices_showing((int)$l['id'], null)) ?> screen(s) · <?= (int)$l['playlist_count'] ?> playlist(s)</p>
+    <p class="muted"><?= h(PP_LAYOUT_ORIENTATIONS[$l['orientation']] ?? $l['orientation']) ?> · <?= (int)$l['zone_count'] ?> zone(s) · <?= count(devices_showing((int)$l['id'], null)) ?> screen(s) · <?= (int)$l['playlist_count'] ?> playlist(s)</p>
     <div class="row">
       <a class="btn btn-sm" href="<?= url(['p' => 'layout', 'id' => $l['id']]) ?>">Edit</a>
       <a class="btn btn-sm" target="_blank" href="preview.php?layout=<?= $l['id'] ?>">Preview</a>
@@ -127,7 +127,7 @@ page_header($current ? $current['name'] : 'Layouts', 'layouts');
     <form method="post" class="stack">
       <?= csrf_field() ?><input type="hidden" name="do" value="create">
       <label>Name <input name="name" required placeholder="Reception screen"></label>
-      <label>Orientation <select name="orientation"><?= select_options(PP_ORIENTATIONS, 'landscape') ?></select></label>
+      <label>Orientation <select name="orientation"><?= select_options(PP_LAYOUT_ORIENTATIONS, '') ?></select></label>
       <label>Start from <select name="template"><?= select_options($templates, 'full') ?></select></label>
       <button class="btn btn-primary">Create layout</button>
     </form>

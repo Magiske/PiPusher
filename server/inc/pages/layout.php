@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $do = $_POST['do'] ?? '';
     if ($do === 'settings') {
         $bg = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($_POST['background'] ?? '')) ? $_POST['background'] : '#000000';
-        $orientation = isset(PP_ORIENTATIONS[$_POST['orientation'] ?? '']) ? $_POST['orientation'] : 'landscape';
+        $orientation = isset(PP_LAYOUT_ORIENTATIONS[$_POST['orientation'] ?? '']) ? $_POST['orientation'] : '';
         x('UPDATE layouts SET name = ?, orientation = ?, background = ?, folder_id = ?, updated_at = ? WHERE id = ?',
             [trim((string)$_POST['name']) ?: $layout['name'], $orientation, $bg, valid_layout_folder_id($_POST['folder_id'] ?? null), now(), $id]);
         flash('Layout settings saved.');
@@ -215,12 +215,14 @@ page_header($layout['name'], 'layouts');
   <form method="post" class="row wrap align-end">
     <?= csrf_field() ?><input type="hidden" name="do" value="settings">
     <label>Name <input name="name" value="<?= h($layout['name']) ?>" required></label>
-    <label>Orientation <select name="orientation"><?= select_options(PP_ORIENTATIONS, $layout['orientation']) ?></select></label>
+    <label>Orientation <select name="orientation"><?= select_options(PP_LAYOUT_ORIENTATIONS, $layout['orientation']) ?></select></label>
     <label>Background <input type="color" name="background" value="<?= h($layout['background']) ?>"></label>
     <label>Folder <select name="folder_id"><?= layout_folder_options($layout['folder_id'] ? (int)$layout['folder_id'] : null) ?></select></label>
     <button class="btn">Save settings</button>
   </form>
   <p class="muted small">Portrait layouts are rotated by the player, so the Pi's display output can stay in its normal landscape mode.
+    "Screen orientation" plays the layout in the orientation set under each screen's alignment (landscape unless changed
+    there). A screen that forces its orientation turns every layout to it.
     Used by: <?= $devices ? implode(', ', array_map(fn($d) => '<a href="' . url(['p' => 'device', 'id' => $d['id']]) . '">' . h($d['name']) . '</a>', $devices)) : 'no screens' ?>.</p>
   <?php if (layout_previews_enabled() || $layout['preview_at']): ?>
   <div class="row wrap align-end">

@@ -113,7 +113,7 @@ function install_samples(): string
 
     // Day: messages (Welcome, then everything tagged Promotion that shows today) over food photos that fade into the
     // blue background on both sides, and a clock sidebar.
-    [$day, $z] = $layout('Café – day', 'landscape', '#172f6e', [
+    [$day, $z] = $layout('Café – day', '', '#172f6e', [
         ['Photos', 30, 0, 47, 88, 0, 'cover', 'fade', 0, 0, 'x:35'],
         ['Messages', 0, 0, 50, 88, 1, 'contain', 'slide', 1, 0],
         ['Clock', 77, 0, 23, 88, 2, 'contain', 'fade', 0, 0],
@@ -127,7 +127,7 @@ function install_samples(): string
 
     // Evening: a text zone on top of a photo that fades into the purple background (the text holds on screen), and a
     // see-through ticker (70 % opacity) over the bottom of the photo.
-    [$evening, $z] = $layout('Café – evening', 'landscape', '#2e1065', [
+    [$evening, $z] = $layout('Café – evening', '', '#2e1065', [
         ['Photo', 20, 0, 80, 100, 0, 'cover', 'fade', 0, 0, 'left:55'],
         ['Text', 0, 0, 60, 88, 1, 'contain', 'fade', 0, 0],
         ['Info', 0, 88, 100, 12, 2, 'contain', 'none', 0, 0, '', 70],
@@ -139,7 +139,7 @@ function install_samples(): string
     $item($z['Info'], $ticker, 60);
 
     // Christmas: the Christmas tag beside a café photo that fades into the red background on the left.
-    [$xmas, $z] = $layout('Café – Christmas', 'landscape', '#7f1d1d', [
+    [$xmas, $z] = $layout('Café – Christmas', '', '#7f1d1d', [
         ['Photo', 40, 0, 60, 88, 0, 'cover', 'fade', 0, 0, 'left:50'],
         ['Text', 3, 0, 50, 88, 1, 'contain', 'fade', 0, 0],
         ['Info', 0, 88, 100, 12, 2, 'contain', 'none', 0, 0],

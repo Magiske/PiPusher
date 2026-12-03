@@ -7,6 +7,8 @@ const PP_ORIENTATIONS = [
     'landscape-flipped' => 'Landscape flipped (180°)',
     'portrait-flipped' => 'Portrait flipped (270°)',
 ];
+// A layout can also follow its screen's orientation ('', set under the screen's alignment).
+const PP_LAYOUT_ORIENTATIONS = ['' => 'Screen orientation'] + PP_ORIENTATIONS;
 const PP_FITS = ['contain' => 'Contain', 'cover' => 'Cover (crop)', 'fill' => 'Stretch'];
 const PP_TRANSITIONS = ['fade' => 'Fade', 'none' => 'None', 'slide' => 'Slide'];
 // Zone edge fade: the zone becomes transparent towards these edges (shows the background or the zones under it).

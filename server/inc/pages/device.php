@@ -42,8 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $num = fn($k, $def, $min, $max) => ($v = str_replace(',', '.', trim((string)($_POST[$k] ?? '')))) === '' || !is_numeric($v)
             ? $def : max($min, min($max, round((float)$v, 2)));
         $frame = [$num('frame_x', 0, -100, 100), $num('frame_y', 0, -100, 100), $num('frame_w', 100, 10, 200), $num('frame_h', 100, 10, 200)];
-        x('UPDATE devices SET frame_x = ?, frame_y = ?, frame_w = ?, frame_h = ? WHERE id = ?', [...$frame, $id]);
-        log_info('Screen alignment saved', ['device' => log_device($device), 'frame' => implode('/', $frame)]);
+        $orientation = isset(PP_ORIENTATIONS[$_POST['orientation'] ?? '']) ? (string)$_POST['orientation'] : 'landscape';
+        $force = ($_POST['force_orientation'] ?? '') === '1' ? 1 : 0;
+        x('UPDATE devices SET frame_x = ?, frame_y = ?, frame_w = ?, frame_h = ?, orientation = ?, force_orientation = ? WHERE id = ?',
+            [...$frame, $orientation, $force, $id]);
+        log_info('Screen alignment saved', ['device' => log_device($device), 'frame' => implode('/', $frame),
+            'orientation' => $orientation . ($force ? ' (forced)' : '')]);
         flash('Screen alignment saved; the screen picks it up on its next sync.');
     } elseif ($do === 'reload_at') {
         $mode = (string)($_POST['reload_mode'] ?? '');
@@ -270,6 +274,11 @@ page_header($device['name'], 'devices');
         </tr></tbody>
       </table>
       <p class="muted small" data-frame-borders></p>
+      <div class="row wrap align-end">
+        <label>Screen orientation <select name="orientation"><?= select_options(PP_ORIENTATIONS, $device['orientation']) ?></select></label>
+        <label class="check"><input type="checkbox" name="force_orientation" value="1"<?= $device['force_orientation'] ? ' checked' : '' ?>>
+          Force the screen orientation on all layouts</label>
+      </div>
       <div class="row wrap">
         <button type="button" class="btn btn-sm" data-frame-center>Centre</button>
         <button type="button" class="btn btn-sm" data-frame-full>Full screen</button>
@@ -281,6 +290,10 @@ page_header($device['name'], 'devices');
       the box to move the picture and its corner to resize it, or type X, Y, W and H (in % of the display). Make the box
       smaller than the display for a display that hides the picture's edges, or let it reach past the dashed line for one
       that shows a border. Layout zones are placed inside the picture, so layouts need no changes.</p>
+    <p class="muted small"><strong>Screen orientation</strong> is how layouts set to "Screen orientation" play on this
+      screen (new layouts and all landscape layouts from before 1.54.0); a layout with its own orientation keeps it.
+      <strong>Force the screen orientation on all layouts</strong> turns every layout to the screen orientation, whatever
+      the layout says.</p>
   </div>
 
   <div class="card">

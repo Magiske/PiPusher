@@ -73,6 +73,9 @@ if (isset($_GET['group'])) {
     $playlistId = $g && $g['playlist_id'] ? (int)$g['playlist_id'] : null;
 }
 $payload = content_payload($layoutId, $playlistId);
+if (isset($_GET['device']) && $d) {
+    $payload = orient_payload($d, $payload); // the screen's orientation
+}
 if (isset($_GET['version'])) {
     // Polled by the open preview so it reloads when the layout or its content changes.
     json_out(['version' => $payload ? payload_version($payload) : null]);

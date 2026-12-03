@@ -191,11 +191,32 @@ function screen_frame(array $d): ?array
     return $f === ['x' => 0.0, 'y' => 0.0, 'w' => 100.0, 'h' => 100.0] ? null : $f;
 }
 
+/**
+ * The orientation a layout plays in on a screen: the screen's own orientation when the layout follows the screen ('')
+ * or the screen forces its orientation, else the layout's.
+ */
+function screen_orientation(array $d, string $layoutOrientation): string
+{
+    $own = isset(PP_ORIENTATIONS[$d['orientation'] ?? '']) ? (string)$d['orientation'] : 'landscape';
+    return $layoutOrientation === '' || !isset(PP_ORIENTATIONS[$layoutOrientation]) || !empty($d['force_orientation'])
+        ? $own : $layoutOrientation;
+}
+
+/** A content payload with each layout's orientation as it plays on the screen (see screen_orientation()). */
+function orient_payload(array $d, ?array $payload): ?array
+{
+    // Players rotate by the layout's orientation, so the screen's orientation is settled here (no client update).
+    foreach ($payload['layouts'] ?? [] as $i => $l) {
+        $payload['layouts'][$i]['orientation'] = screen_orientation($d, (string)$l['orientation']);
+    }
+    return $payload;
+}
+
 /** The content payload for a screen: its effective content plus its alignment ("screen"), or null when it shows nothing. */
 function screen_payload(array $d): ?array
 {
     [$layout, $playlist] = effective_content($d);
-    $payload = content_payload($layout, $playlist);
+    $payload = orient_payload($d, content_payload($layout, $playlist));
     if ($payload !== null && ($frame = screen_frame($d))) {
         $payload['screen'] = $frame;
     }
@@ -237,8 +258,13 @@ function previews_wanted(?array $payload): array
     $media = (array)$payload['media'];
     $want = [];
     foreach ($payload['layouts'] as $l) {
-        $row = q1('SELECT preview_hash FROM layouts WHERE id = ?', [$l['id']]);
-        if ($row && $row['preview_hash'] !== layout_preview_hash($l, $media)) {
+        $row = q1('SELECT preview_hash, orientation FROM layouts WHERE id = ?', [$l['id']]);
+        // A screen that turns the layout away from its own orientation would take a turned preview: not that one.
+        if (!$row || $l['orientation'] !== ($row['orientation'] ?: 'landscape')) {
+            continue;
+        }
+        $l['orientation'] = $row['orientation']; // the hash is of the layout as stored
+        if ($row['preview_hash'] !== layout_preview_hash($l, $media)) {
             $want[] = (int)$l['id'];
         }
     }
@@ -503,7 +529,7 @@ function create_layout(string $name, string $orientation, string $template = 'fu
 {
     $tpl = layout_templates()[$template] ?? layout_templates()['full'];
     x('INSERT INTO layouts (name, orientation, background, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-        [$name, isset(PP_ORIENTATIONS[$orientation]) ? $orientation : 'landscape', '#000000', now(), now()]);
+        [$name, isset(PP_LAYOUT_ORIENTATIONS[$orientation]) ? $orientation : '', '#000000', now(), now()]);
     $id = last_id();
     foreach ($tpl['zones'] as $i => [$zn, $zx, $zy, $zw, $zh]) {
         x('INSERT INTO zones (layout_id, name, x, y, w, h, z) VALUES (?, ?, ?, ?, ?, ?, ?)', [$id, $zn, $zx, $zy, $zw, $zh, $i]);
