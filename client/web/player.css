@@ -1,6 +1,10 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 #pp-root { position: fixed; inset: 0; cursor: none; overflow: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+/* No mouse pointer, also outside an aligned player area. Pages in iframes bring their own pointer, so the mouse skips
+   them (pp-mouse, see hidePointer() in player.js). The admin preview keeps its pointer. */
+body:not(.pp-preview) { cursor: none; }
+body.pp-mouse iframe { pointer-events: none; }
 .pp-stage { position: absolute; top: 50%; left: 50%; overflow: hidden; }
 .pp-layout { opacity: 0; transition: opacity .8s ease; }
 .pp-layout.pp-in { opacity: 1; }

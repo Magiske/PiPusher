@@ -26,6 +26,21 @@
     return opts.mediaBase + m.id + '/' + String(m.entry).split('/').map(encodeURIComponent).join('/');
   }
 
+  // Pages in iframes show their own mouse pointer, and the player can't see a mouse over a page from another site. So
+  // they don't get the mouse at all (class pp-mouse). A touchscreen can use them: the first touch opens them, until a
+  // mouse is seen over the player. The Android app (?vw=) hides the pointer itself.
+  function hidePointer() {
+    var body = document.body;
+    if (opts.mode === 'device' && /[?&]vw=/.test(location.search)) return;
+    body.classList.add('pp-mouse');
+    ['pointermove', 'pointerdown'].forEach(function (t) {
+      document.addEventListener(t, function (e) {
+        if (e.pointerType === 'mouse') body.classList.add('pp-mouse');
+        else if (e.pointerType === 'touch') body.classList.remove('pp-mouse');
+      }, true);
+    });
+  }
+
   function start(o) {
     opts = o;
     root = document.getElementById('pp-root');
@@ -34,6 +49,7 @@
       if (o.watchUrl) watch(o.state.version || null);
       return;
     }
+    hidePointer();
     setInterval(applyMute, 2000); // also catches media that HTML content adds later
     setInterval(dailyReload, 20000);
     if (o.mode === 'web') {

@@ -20,6 +20,7 @@ import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.PixelCopy;
+import android.view.PointerIcon;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -62,7 +63,13 @@ public class PlayerActivity extends Activity {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
         }
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            @Override
+            public PointerIcon onResolvePointerIcon(MotionEvent e, int pointer) {
+                // No mouse pointer over the player, whatever the page in it asks for.
+                return PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_NULL);
+            }
+        };
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         newWebView();
