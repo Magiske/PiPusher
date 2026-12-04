@@ -20,8 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         x('INSERT INTO playlists (name, fallback_layout_id, folder_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
             [$src['name'] . ' (copy)', $src['fallback_layout_id'], $src['folder_id'], now(), now()]);
         $newId = last_id();
-        x('INSERT INTO playlist_entries (playlist_id, layout_id, duration, position, days, time_from, time_to, date_from, date_to, yearly, frequency)
-           SELECT ?, layout_id, duration, position, days, time_from, time_to, date_from, date_to, yearly, frequency
+        x('INSERT INTO playlist_entries (playlist_id, layout_id, duration, position, days, time_from, time_to, date_from, date_to, yearly, frequency, disabled)
+           SELECT ?, layout_id, duration, position, days, time_from, time_to, date_from, date_to, yearly, frequency, disabled
            FROM playlist_entries WHERE playlist_id = ?', [$newId, $src['id']]);
         $pdo->commit();
         flash('Playlist duplicated.');
@@ -106,7 +106,7 @@ page_header($current ? $current['name'] : 'Playlists', 'playlists');
     <p class="muted"><?= (int)$p['entry_count'] ?> layout(s) · <?= count(devices_showing(null, (int)$p['id'])) ?> screen(s)</p>
     <ol class="entry-mini">
       <?php foreach (array_slice($entries, 0, 6) as $e): ?>
-        <li class="<?= entry_active($e) ? 'active' : '' ?>"><?= h($e['layout_name']) ?> <span class="muted small" data-local-times>· <?= h(describe_when($e)) ?></span></li>
+        <li class="<?= entry_active($e) ? 'active' : '' ?>"><?= h($e['layout_name']) ?> <span class="muted small" data-local-times>· <?= $e['disabled'] ? 'disabled' : h(describe_when($e)) ?></span></li>
       <?php endforeach; ?>
       <?php if (count($entries) > 6): ?><li class="muted">… <?= count($entries) - 6 ?> more</li><?php endif; ?>
     </ol>

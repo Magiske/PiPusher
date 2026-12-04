@@ -80,6 +80,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         x('UPDATE playlist_entries SET layout_id = ?, duration = ?, days = ?, time_from = ?, time_to = ?, date_from = ?, date_to = ?, yearly = ?,
            frequency = ? WHERE id = ?', [(int)$_POST['layout_id'], ...array_values($f), $e['id']]);
         flash('Entry saved.');
+    } elseif ($do === 'disable' && ($e = entry_of_playlist((int)$_POST['entry_id'], $id))) {
+        $off = ($_POST['off'] ?? '') === '1' ? 1 : 0;
+        x('UPDATE playlist_entries SET disabled = ? WHERE id = ?', [$off, $e['id']]);
+        log_info($off ? 'Playlist entry disabled' : 'Playlist entry enabled', ['playlist' => $playlist['name'], 'entry' => (int)$e['position'] + 1]);
+        flash($off ? 'Entry disabled: screens skip it until you enable it again.' : 'Entry enabled again.');
     } elseif ($do === 'delete' && ($e = entry_of_playlist((int)$_POST['entry_id'], $id))) {
         x('DELETE FROM playlist_entries WHERE id = ?', [$e['id']]);
         renumber_entries($id);
@@ -177,19 +182,23 @@ page_header($playlist['name'], 'playlists');
   <h2>Queue</h2>
   <p class="muted small" data-local-times>Layouts play top to bottom and then repeat. An entry is skipped while its rules don't match
     (each screen checks the rules on its own clock, also when offline). Time windows may cross midnight, e.g. 22:00–06:00.
+    <strong>Disable</strong> takes an entry out of play for now, keeping its rules; <strong>Enable</strong> brings it back.
     <strong>Active now</strong> is based on the server's clock (<?= h(date('D H:i')) ?>).</p>
   <?php if (!$entries): ?>
     <p class="muted">No layouts yet. Add the first one below.</p>
   <?php else: ?>
   <div class="entries">
     <?php foreach ($entries as $i => $e): $active = entry_active($e); ?>
-    <details class="entry <?= $active ? 'active' : '' ?>" id="entry-<?= $e['id'] ?>">
+    <details class="entry <?= $active ? 'active' : '' ?><?= $e['disabled'] ? ' disabled' : '' ?>" id="entry-<?= $e['id'] ?>">
       <summary>
         <span class="entry-num"><?= $i + 1 ?></span>
         <span class="entry-main"><strong><?= h($e['layout_name']) ?></strong>
           <span class="muted"><?= (int)$e['duration'] ? (int)$e['duration'] . ' s' : 'until content ends' ?><?= ($fq = describe_frequency((string)$e['frequency'])) ? ' · ' . h($fq) : '' ?> ·<span data-local-times><?= h(describe_when($e)) ?></span></span></span>
         <?php if ($active): ?><span class="badge badge-active">ACTIVE NOW</span><?php endif; ?>
+        <?php if ($e['disabled']): ?><span class="badge badge-off">DISABLED</span><?php endif; ?>
         <span class="entry-actions">
+          <?= $e['disabled'] ? post_button(['do' => 'disable', 'off' => '0', 'entry_id' => $e['id']], 'Enable', 'btn btn-sm btn-primary')
+              : post_button(['do' => 'disable', 'off' => '1', 'entry_id' => $e['id']], 'Disable', 'btn btn-sm') ?>
           <?= post_button(['do' => 'move', 'dir' => 'up', 'entry_id' => $e['id']], '↑', 'btn btn-sm') ?>
           <?= post_button(['do' => 'move', 'dir' => 'down', 'entry_id' => $e['id']], '↓', 'btn btn-sm') ?>
           <span class="btn btn-sm">Edit</span>
@@ -228,19 +237,19 @@ page_header($playlist['name'], 'playlists');
   <div class="cal" data-cal></div>
   <p class="muted small">What each screen plays by the rules above. Entries active at the same time take turns; striped
     entries play only from time to time; grey is the fallback (<?= $playlist['fallback_layout_id'] ? h($layouts[$playlist['fallback_layout_id']] ?? '') : 'a blank screen' ?>).
-    Click an entry to edit it.</p>
+    Click an entry to edit it. Disabled entries are not shown.</p>
 </div>
 <script>
 window.PP_SCHEDULE = <?= json_encode([
     'today' => date('Y-m-d'),
     'now' => (int)date('G') * 60 + (int)date('i'),
     'fallback' => $playlist['fallback_layout_id'] ? ($layouts[$playlist['fallback_layout_id']] ?? '') : '',
-    'entries' => array_map(fn($i, $e) => [
+    'entries' => array_values(array_filter(array_map(fn($i, $e) => $e['disabled'] ? null : [
         'id' => (int)$e['id'], 'num' => $i + 1, 'name' => $e['layout_name'],
         'days' => array_map('intval', array_filter(explode(',', (string)$e['days']))),
         'from' => $e['time_from'], 'to' => $e['time_to'], 'dateFrom' => $e['date_from'], 'dateTo' => $e['date_to'],
         'yearly' => (bool)$e['yearly'], 'freq' => describe_frequency((string)$e['frequency']), 'when' => describe_when($e),
-    ], array_keys($entries), $entries),
+    ], array_keys($entries), $entries))),
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
 </script>
 <?php endif; ?>

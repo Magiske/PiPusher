@@ -357,6 +357,10 @@ function migrate(PDO $pdo): void
             'ALTER TABLE devices ADD COLUMN force_orientation INTEGER NOT NULL DEFAULT 0',
             "UPDATE layouts SET orientation = '' WHERE orientation = 'landscape'",
         ],
+        30 => [
+            // A playlist entry switched off for now (Disable on the queue): kept in the queue, never played.
+            'ALTER TABLE playlist_entries ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0',
+        ],
     ];
     foreach ($migrations as $v => $statements) {
         if ($v <= $version) {

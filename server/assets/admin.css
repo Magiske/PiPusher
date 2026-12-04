@@ -82,6 +82,10 @@ form.inline { display: inline; }
 .entries { display: flex; flex-direction: column; gap: .5rem; }
 .entry { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
 .entry.active { border-color: var(--ok); box-shadow: inset 4px 0 0 var(--ok); }
+.entry.disabled { border-style: dashed; }
+.entry.disabled .entry-main, .entry.disabled .entry-num { opacity: .45; }
+.entry.disabled .entry-main strong { text-decoration: line-through; }
+.badge-off { background: var(--border); color: var(--muted); }
 .entry summary { display: flex; align-items: center; gap: .8rem; padding: .6rem .8rem; cursor: pointer; list-style: none; flex-wrap: wrap; }
 .entry summary::-webkit-details-marker { display: none; }
 .entry-num { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; background: var(--border); font-weight: 600; font-size: .85rem; flex: none; }

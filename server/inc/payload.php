@@ -19,7 +19,7 @@ function content_payload(?int $layoutId, ?int $playlistId): ?array
         if (!$pl) {
             return null;
         }
-        foreach (q('SELECT * FROM playlist_entries WHERE playlist_id = ? ORDER BY position, id', [$playlistId]) as $e) {
+        foreach (q('SELECT * FROM playlist_entries WHERE playlist_id = ? AND disabled = 0 ORDER BY position, id', [$playlistId]) as $e) {
             $sequence[] = [
                 'layout' => (int)$e['layout_id'],
                 'duration' => (int)$e['duration'],
@@ -480,6 +480,9 @@ function describe_when(array $e): string
 /** Whether a playlist entry's rules allow it at the given time (server clock; the screens use their own clock). */
 function entry_active(array $e, ?int $ts = null): bool
 {
+    if (!empty($e['disabled'])) {
+        return false;
+    }
     $ts ??= time();
     $days = array_filter(explode(',', (string)$e['days']));
     if ($days && !in_array(date('N', $ts), $days, true)) {
