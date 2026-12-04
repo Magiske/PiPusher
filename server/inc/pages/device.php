@@ -274,14 +274,14 @@ page_header($device['name'], 'devices');
         </tr></tbody>
       </table>
       <p class="muted small" data-frame-borders></p>
+      <div class="row wrap" style="margin-bottom:.9rem">
+        <button type="button" class="btn btn-sm" data-frame-center>Centre</button>
+        <button type="button" class="btn btn-sm" data-frame-full>Full screen</button>
+      </div>
       <div class="row wrap align-end">
         <label>Screen orientation <select name="orientation"><?= select_options(PP_ORIENTATIONS, $device['orientation']) ?></select></label>
         <label class="check"><input type="checkbox" name="force_orientation" value="1"<?= $device['force_orientation'] ? ' checked' : '' ?>>
           Force the screen orientation on all layouts</label>
-      </div>
-      <div class="row wrap">
-        <button type="button" class="btn btn-sm" data-frame-center>Centre</button>
-        <button type="button" class="btn btn-sm" data-frame-full>Full screen</button>
         <span class="grow"></span>
         <button class="btn btn-primary">Save alignment</button>
       </div>
