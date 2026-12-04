@@ -361,6 +361,10 @@ function migrate(PDO $pdo): void
             // A playlist entry switched off for now (Disable on the queue): kept in the queue, never played.
             'ALTER TABLE playlist_entries ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0',
         ],
+        31 => [
+            // A small red dot in the corner while the screen runs offline (cannot reach the server).
+            'ALTER TABLE devices ADD COLUMN offline_dot INTEGER NOT NULL DEFAULT 0',
+        ],
     ];
     foreach ($migrations as $v => $statements) {
         if ($v <= $version) {

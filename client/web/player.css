@@ -5,6 +5,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
    them (pp-mouse, see hidePointer() in player.js). The admin preview keeps its pointer. */
 body:not(.pp-preview) { cursor: none; }
 body.pp-mouse iframe { pointer-events: none; }
+/* Offline indicator (screen setting "show a small red dot when offline"), above everything. */
+.pp-offline-dot { position: fixed; top: 10px; right: 10px; width: 12px; height: 12px; border-radius: 50%;
+  background: #e5262a; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); z-index: 2147483647; pointer-events: none; }
+.pp-offline-dot[hidden] { display: none; }
 .pp-stage { position: absolute; top: 50%; left: 50%; overflow: hidden; }
 .pp-layout { opacity: 0; transition: opacity .8s ease; }
 .pp-layout.pp-in { opacity: 1; }

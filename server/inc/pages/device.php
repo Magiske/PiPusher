@@ -29,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pv !== null) {
             x('UPDATE devices SET preview_res = ? WHERE id = ?', [$pv, $id]);
         }
+        x('UPDATE devices SET offline_dot = ? WHERE id = ?', [($_POST['offline_dot'] ?? '') === '1' ? 1 : 0, $id]);
         log_info('Screen saved', ['device' => log_device($device), 'status' => $status, 'content' => $_POST['content'] ?? '', 'group' => $group]);
         flash('Screen saved. It picks up the change on its next sync.');
     } elseif ($do === 'command' && isset(PP_COMMANDS[$_POST['command'] ?? '']) && (!is_web_screen($device) || $_POST['command'] === 'reload')) {
@@ -165,6 +166,10 @@ page_header($device['name'], 'devices');
         <input name="preview_custom" value="<?= $pvSel === 'custom' ? h($pvRes) : '' ?>" placeholder="e.g. 1080x720 or 1080p" data-preview-custom<?= $pvSel === 'custom' ? '' : ' hidden' ?>>
         <span class="muted small">The Preview button shows this screen's content at this size, scaled to fit your
           window, so it has the same shape and text sizes as on the screen.</span></label>
+      <label class="check"><input type="checkbox" name="offline_dot" value="1"<?= $device['offline_dot'] ? ' checked' : '' ?>>
+        Show a small red dot when offline</label>
+      <span class="muted small">A red dot in the top-right corner of the screen while it runs offline (cannot reach the
+        server and plays what it has saved). Needs screen client 1.56.0 or newer (web screens: right away).</span>
       <button class="btn btn-primary">Save</button>
     </form>
   </div>

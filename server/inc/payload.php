@@ -223,6 +223,9 @@ function screen_payload(array $d): ?array
     if ($payload !== null && ($at = screen_reload_time($d)) !== '') {
         $payload['reload_at'] = $at; // the player reloads itself every day at this time (screen's clock)
     }
+    if ($payload !== null && !empty($d['offline_dot'])) {
+        $payload['offline_dot'] = true; // the player shows a small red dot while it cannot reach the server
+    }
     return $payload;
 }
 

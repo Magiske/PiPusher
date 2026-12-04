@@ -134,6 +134,8 @@
     })
       .then(function (r) { return r.json(); })
       .then(function (s) {
+        ctx.online = true;
+        offlineDot();
         if (s.poll_interval) opts.pollMs = s.poll_interval * 1000;
         setMuted(s.muted);
         if ((s.commands || []).indexOf('reload') >= 0) {
@@ -143,7 +145,10 @@
         if (s.state === 'ready' && !s.config) return; // unchanged
         apply(s);
       })
-      .catch(function () {}) // server unreachable: keep showing what is loaded
+      .catch(function () { // server unreachable: keep showing what is loaded
+        ctx.online = false;
+        offlineDot();
+      })
       .then(function () { setTimeout(pollWeb, opts.pollMs || 60000); });
   }
 
@@ -160,9 +165,24 @@
     }, opts.pollMs || 5000);
   }
 
+  // Screen setting "show a small red dot when offline" (config.offline_dot): a dot in the display's top-right corner
+  // while the screen cannot reach the server (device mode: the local agent says so; web mode: the last poll failed).
+  var dot = null;
+  function offlineDot() {
+    var show = opts.mode !== 'static' && !!ctx.offlineDot && !ctx.online;
+    if (show && !dot) {
+      dot = el('div', 'pp-offline-dot', document.body);
+      dot.title = 'Offline';
+    }
+    if (dot) dot.hidden = !show;
+  }
+
   function apply(s) {
     if (opts.mode !== 'static') setMuted(s.muted);
     ctx.online = !!s.online;
+    if (s.state !== 'ready') ctx.offlineDot = false;
+    else if (s.config) ctx.offlineDot = !!s.config.offline_dot;
+    offlineDot();
     ctx.snapshots = s.snapshots || {};
     ctx.version = s.state === 'ready' ? s.version || null : null;
     var key = s.state + '|' + (s.version || '') + '|' + (s.reload || 0);
