@@ -4,7 +4,7 @@ Self-hosted digital signage inspired by PiSignage and Yodeck.
 
 - **Server**: a PHP web application, with SQLite and no other dependencies. Upload it to any PHP host. The admin panel controls every screen.
 - **Client**: a single Go binary on a Raspberry Pi or Windows 10/11. It downloads and caches content from the server and serves a local player that Chromium shows full screen in kiosk mode. **If the server can't be reached, it keeps playing from its cache**, even after a reboot.
-- **Web player** (online only): any browser can be a screen by opening a secret link. It needs no client and no login, but it has no offline cache.
+- **Web player**: any browser can be a screen by opening a secret link. It needs no client and no login. On an https server it keeps an offline copy of its content, so it keeps playing when the server cannot be reached (1.57.0 or newer).
 
 ```
  ┌──────────── PHP server ────────────┐          ┌──────────── Raspberry Pi ─────────────┐
@@ -333,9 +333,11 @@ as a foreground service. That file also sets `control_url`, the app's control po
 restarts and reboots, and `dns_file`, because Android has no `/etc/resolv.conf`. **Show log** in the settings shows
 the agent's log.
 
-## Web player (online, no client)
+## Web player (no client)
 
-A **web screen** plays in any browser, such as a smart TV, signage browser, PC or tablet, straight from the server, without installing the client and without logging in. It is an ordinary screen in the admin panel: groups, *follow group*, playlists and the *reload* command all work. It **needs the network all the time** because nothing is cached. It cannot take screenshots or reboot.
+A **web screen** plays in any browser, such as a smart TV, signage browser, PC or tablet, straight from the server, without installing the client and without logging in. It is an ordinary screen in the admin panel: groups, *follow group*, playlists and the *reload* command all work. It cannot take screenshots or reboot.
+
+**Offline copy** (1.57.0 or newer, server on **https**): the web player installs a small service worker (`play-sw.js`) in the browser. It keeps the player page and every file of the screen's content (pictures, videos, HTML content), checked by their sha256, downloads what changes and drops what is no longer used. When the server cannot be reached, the screen keeps playing its playlist from that copy, also after a reload or a browser restart; external web pages (URL media) are skipped while offline. The screen's page shows the state under **Status → Offline cache** (*ready, N files*, *downloading*, or why it is off). Browsers only allow this on https (or `localhost`): on a plain http server the web player works as before and needs the network. The copy lives in the browser's site storage, so clearing the browser's data removes it until the screen is online again. Leave enough free space on the device for the content's videos.
 
 There are two ways to add one:
 
@@ -378,7 +380,8 @@ server/            PHP application (upload this)
   cron.php           scheduled check link for notifications (cron.php?key=…)
   inc/tags.php       media tags and show dates; tag zone items expand in layout_data() (inc/payload.php)
   assets/qrcode.js   QR code generator for 2FA setup (qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
-  play.php           online web player (web screens, no login)
+  play.php           web player (web screens, no login)
+  play-sw.js         web player offline copy (service worker)
   download.php       client packages from downloads/ (admin session or registration key)
   backup.php         backup zip download (admin); restore is on the Settings page (inc/backup.php)
   assets/player/     player.js/css: shared with the client (source of truth)

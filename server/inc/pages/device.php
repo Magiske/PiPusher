@@ -186,6 +186,7 @@ page_header($device['name'], 'devices');
       <dt>Type</dt><dd>Web screen (browser)</dd>
       <dt>IP</dt><dd><?= h($device['ip']) ?></dd>
       <?php if (!empty($info['screen'])): ?><dt>Resolution</dt><dd><?= h($info['screen']) ?></dd><?php endif; ?>
+      <?php if (!empty($info['offline_cache'])): ?><dt>Offline cache</dt><dd><?= h($info['offline_cache']) ?></dd><?php endif; ?>
       <?php if (!empty($info['user_agent'])): ?><dt>Browser</dt><dd class="small"><?= h($info['user_agent']) ?></dd><?php endif; ?>
       <?php else: ?>
       <dt>Hostname</dt><dd><?= h($info['hostname'] ?? '') ?></dd>

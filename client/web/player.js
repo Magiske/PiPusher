@@ -2,7 +2,7 @@
  * PiPusher player – renders layouts (zones with content) full screen and runs playlists
  * (a queue of layouts with durations and weekday / time / date rules, checked on this clock).
  * Shared by the Raspberry Pi client (mode "device": polls the local agent for state),
- * the online web player (mode "web": play.php, polls the server, no offline cache)
+ * the online web player (mode "web": play.php, polls the server, offline copy in play-sw.js on https)
  * and the server admin preview (mode "static": state is embedded in the page).
  */
 (function () {
@@ -53,8 +53,11 @@
     setInterval(applyMute, 2000); // also catches media that HTML content adds later
     setInterval(dailyReload, 20000);
     if (o.mode === 'web') {
-      apply(o.state);
-      setTimeout(pollWeb, 5000);
+      registerCache();
+      webCache(o.state, function () {
+        apply(o.state);
+        setTimeout(pollWeb, 5000);
+      });
       return;
     }
     poll();
@@ -129,7 +132,7 @@
       body: JSON.stringify({
         version: ctx.version,
         info: { screen: screen.width + 'x' + screen.height, playing_layout: ctx.playing,
-          player_age_s: window.performance ? Math.round(performance.now() / 1000) : null }
+          player_age_s: window.performance ? Math.round(performance.now() / 1000) : null, offline_cache: cacheState() }
       })
     })
       .then(function (r) { return r.json(); })
@@ -142,14 +145,73 @@
           location.reload();
           return;
         }
+        // Server reachable again: fetch what the offline copy still lacks.
+        if (ctx.cache && !ctx.cache.ok && ctx.cacheFor) {
+          ctx.cache = null;
+          webCache(ctx.cacheFor, function () {});
+        }
         if (s.state === 'ready' && !s.config) return; // unchanged
-        apply(s);
+        webCache(s, function () { apply(s); });
       })
       .catch(function () { // server unreachable: keep showing what is loaded
         ctx.online = false;
         offlineDot();
       })
       .then(function () { setTimeout(pollWeb, opts.pollMs || 60000); });
+  }
+
+  // Web mode offline cache (play-sw.js, a service worker; browsers allow those on https and localhost only): it keeps
+  // the player page and every file the content uses, so the screen keeps playing while the server is unreachable.
+  var cacheWorker = null;
+  function registerCache() {
+    if (!opts.sw || !('serviceWorker' in navigator) || !window.isSecureContext) return;
+    cacheWorker = navigator.serviceWorker.register(opts.sw, { scope: opts.swScope })
+      .then(function () { return navigator.serviceWorker.ready; })
+      .then(function (reg) { return reg.active; })
+      .catch(function () { return null; });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  }
+
+  // For the screen's page in the admin panel.
+  function cacheState() {
+    if (!window.isSecureContext) return 'off: needs https';
+    if (!('serviceWorker' in navigator)) return 'off: not supported by this browser';
+    if (!ctx.cache) return 'downloading';
+    var c = ctx.cache;
+    return c.ok ? 'ready, ' + c.total + ' files' : (c.total - c.missing) + ' of ' + c.total + ' files (retrying)';
+  }
+
+  // Sends the worker the files of this content (with their sha256) and waits until it has dropped changed ones
+  // (at most 3 s), so new content never plays an old copy; the downloads carry on in the background.
+  function webCache(s, then) {
+    var done = false;
+    var go = function () { if (!done) { done = true; then(); } };
+    var media = s && s.state === 'ready' && s.config && s.config.media;
+    if (!cacheWorker || !media) return go();
+    ctx.cacheFor = s;
+    var files = [];
+    Object.keys(media).forEach(function (k) {
+      var m = media[k];
+      if (m.type === 'url') return;
+      (m.files || []).forEach(function (f) {
+        files.push({ url: opts.mediaBase + m.id + '/' + String(f.path).split('/').map(encodeURIComponent).join('/'), sha: f.sha256 });
+      });
+    });
+    setTimeout(go, 3000);
+    cacheWorker.then(function (w) {
+      if (!w) return go();
+      var ch = new MessageChannel();
+      ch.port1.onmessage = function (e) {
+        if (e.data && e.data.type === 'pruned') go();
+        if (e.data && e.data.type === 'done') ctx.cache = e.data;
+      };
+      // The page and its own files too: the first visit loads them before the worker is there to keep them.
+      var page = [location.href];
+      [].forEach.call(document.querySelectorAll('script[src], link[rel=stylesheet], link[rel=icon]'), function (n) {
+        page.push(n.src || n.href);
+      });
+      w.postMessage({ type: 'sync', base: opts.mediaBase, files: files, page: page }, [ch.port2]);
+    });
   }
 
   // Static (preview) mode: reload when the server reports a different content version.

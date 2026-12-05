@@ -1,7 +1,8 @@
 <?php
 /**
  * Online web player: shows a screen's content in any browser straight from the server, without
- * installing the client and without logging in. It needs the network, because there is no offline cache.
+ * installing the client and without logging in. On https a service worker (play-sw.js) keeps an offline copy of
+ * the page and its media, so it keeps playing while the server cannot be reached.
  *
  *   play.php?screen=<token>                  the player for one web screen (link on the screen's page)
  *   play.php?key=<web player key>[&name=..]  registers this browser as a new web screen (Settings → Web player);
@@ -84,6 +85,9 @@ if (($_GET['action'] ?? '') === 'state') {
         'screen' => mb_substr((string)($sent['screen'] ?? ''), 0, 20),
         'playing_layout' => mb_substr((string)($sent['playing_layout'] ?? ''), 0, 80),
     ];
+    if (is_string($sent['offline_cache'] ?? null) && $sent['offline_cache'] !== '') {
+        $info['offline_cache'] = mb_substr($sent['offline_cache'], 0, 60);
+    }
     if (is_numeric($sent['player_age_s'] ?? null)) {
         $info['player_age_s'] = max(0, (int)$sent['player_age_s']);
     }
@@ -148,6 +152,8 @@ PiPusher.start({
   state: <?= json_encode($state, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>,
   stateUrl: <?= json_encode('play.php?screen=' . $d['web_token'] . '&action=state') ?>,
   mediaBase: <?= json_encode($base . 'play.php/' . $d['web_token'] . '/') ?>,
+  sw: <?= json_encode('play-sw.js?v=' . PP_VERSION) ?>,
+  swScope: 'play.php',
   pollMs: <?= poll_interval() * 1000 ?>
 });
 </script>
