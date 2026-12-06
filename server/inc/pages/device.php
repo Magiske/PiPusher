@@ -166,8 +166,18 @@ page_header($device['name'], 'devices');
         <input name="preview_custom" value="<?= $pvSel === 'custom' ? h($pvRes) : '' ?>" placeholder="e.g. 1080x720 or 1080p" data-preview-custom<?= $pvSel === 'custom' ? '' : ' hidden' ?>>
         <span class="muted small">The Preview button shows this screen's content at this size, scaled to fit your
           window, so it has the same shape and text sizes as on the screen.</span></label>
+      <?php $dotGroup = group_offline_dot($device); ?>
+      <?php if ($dotGroup !== ''): ?>
+        <input type="hidden" name="offline_dot" value="<?= $device['offline_dot'] ? '1' : '0' ?>">
+        <label class="check"><input type="checkbox" disabled<?= $dotGroup === 'on' ? ' checked' : '' ?>>
+          Show a small red dot when offline</label>
+        <span class="muted small"><?= $dotGroup === 'on' ? 'On' : 'Off' ?>, set by the group
+          <a href="<?= url(['p' => 'group', 'id' => $device['group_id']]) ?>"><?= h(screen_groups()[(int)$device['group_id']]['name']) ?></a>
+          for all its screens.</span>
+      <?php else: ?>
       <label class="check"><input type="checkbox" name="offline_dot" value="1"<?= $device['offline_dot'] ? ' checked' : '' ?>>
         Show a small red dot when offline</label>
+      <?php endif; ?>
       <span class="muted small">A red dot in the top-right corner of the screen while it runs offline (cannot reach the
         server and plays what it has saved). Needs screen client 1.56.0 or newer (web screens: right away).</span>
       <button class="btn btn-primary">Save</button>

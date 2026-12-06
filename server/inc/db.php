@@ -365,6 +365,10 @@ function migrate(PDO $pdo): void
             // A small red dot in the corner while the screen runs offline (cannot reach the server).
             'ALTER TABLE devices ADD COLUMN offline_dot INTEGER NOT NULL DEFAULT 0',
         ],
+        32 => [
+            // Group override of the offline dot for all its screens: '' = each screen decides, 'on', 'off'.
+            "ALTER TABLE screen_groups ADD COLUMN offline_dot TEXT NOT NULL DEFAULT ''",
+        ],
     ];
     foreach ($migrations as $v => $statements) {
         if ($v <= $version) {

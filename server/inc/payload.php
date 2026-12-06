@@ -212,6 +212,23 @@ function orient_payload(array $d, ?array $payload): ?array
     return $payload;
 }
 
+const PP_GROUP_OFFLINE_DOT = ['' => 'Each screen decides', 'on' => 'On for all screens in the group', 'off' => 'Off for all screens in the group'];
+
+/** The group's offline dot setting that overrides the screen's own ('on' / 'off'), or '' when the screen decides. */
+function group_offline_dot(array $d): string
+{
+    $g = $d['group_id'] ? (screen_groups()[(int)$d['group_id']] ?? null) : null;
+    $v = (string)($g['offline_dot'] ?? '');
+    return isset(PP_GROUP_OFFLINE_DOT[$v]) ? $v : '';
+}
+
+/** Whether the screen shows the red offline dot: its group's setting when the group sets one, else its own. */
+function offline_dot_on(array $d): bool
+{
+    $g = group_offline_dot($d);
+    return $g !== '' ? $g === 'on' : !empty($d['offline_dot']);
+}
+
 /** The content payload for a screen: its effective content plus its alignment ("screen"), or null when it shows nothing. */
 function screen_payload(array $d): ?array
 {
@@ -223,7 +240,7 @@ function screen_payload(array $d): ?array
     if ($payload !== null && ($at = screen_reload_time($d)) !== '') {
         $payload['reload_at'] = $at; // the player reloads itself every day at this time (screen's clock)
     }
-    if ($payload !== null && !empty($d['offline_dot'])) {
+    if ($payload !== null && offline_dot_on($d)) {
         $payload['offline_dot'] = true; // the player shows a small red dot while it cannot reach the server
     }
     return $payload;

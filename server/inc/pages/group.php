@@ -12,8 +12,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $members = array_map('intval', array_column(q('SELECT id FROM devices WHERE group_id = ?', [$id]), 'id'));
     if ($do === 'save') {
         [$layout, $playlist] = parse_content_ref($_POST['content'] ?? '');
-        x('UPDATE screen_groups SET name = ?, layout_id = ?, playlist_id = ? WHERE id = ?',
-            [mb_substr(trim((string)$_POST['name']), 0, 80) ?: $group['name'], $layout, $playlist, $id]);
+        $dot = (string)($_POST['offline_dot'] ?? '');
+        x('UPDATE screen_groups SET name = ?, layout_id = ?, playlist_id = ?, offline_dot = ? WHERE id = ?',
+            [mb_substr(trim((string)$_POST['name']), 0, 80) ?: $group['name'], $layout, $playlist,
+             isset(PP_GROUP_OFFLINE_DOT[$dot]) ? $dot : '', $id]);
         flash('Group saved. Screens that follow the group pick up the change on their next sync.');
     } elseif ($do === 'add') {
         $n = 0;
@@ -71,6 +73,10 @@ page_header($group['name'], 'devices');
       <label>Name <input name="name" value="<?= h($group['name']) ?>" required maxlength="80"></label>
       <label>Screens that follow the group show
         <select name="content"><?= content_options($group['layout_id'] ? (int)$group['layout_id'] : null, $group['playlist_id'] ? (int)$group['playlist_id'] : null) ?></select></label>
+      <label>Red dot when offline
+        <select name="offline_dot"><?= select_options(PP_GROUP_OFFLINE_DOT, (string)($group['offline_dot'] ?? '')) ?></select>
+        <span class="muted small">A small red dot in the corner of the display while a screen runs offline. "On" or "Off"
+          applies to every screen in the group, also those running their own content, and overrides the screens' own setting.</span></label>
       <button class="btn btn-primary">Save</button>
     </form>
     <p class="muted small"><?= $following ?> of <?= count($members) ?> screen(s) follow the group; the others run their own content.</p>
