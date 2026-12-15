@@ -19,6 +19,9 @@ const PP_TICKER_SEPARATORS = ['•' => '•  dot', '★' => '★  star', '◆' =
 const PP_TICKER_SIZES = ['0.4' => 'Small', '0.55' => 'Medium', '0.7' => 'Large', '0.85' => 'Extra large'];
 // Speed in text heights per second (the scroll speed follows the text size, so it looks the same on every screen).
 const PP_TICKER_SPEEDS = ['1.2' => 'Very slow', '2' => 'Slow', '3' => 'Normal', '4.5' => 'Fast', '6.5' => 'Very fast'];
+// Picture height as a share of the zone height.
+const PP_TICKER_PICTURE_SIZES = ['1' => 'Full height', '0.85' => 'Large', '0.7' => 'Medium', '0.55' => 'Small'];
+const PP_TICKER_PICTURE_AT = ['start' => 'Once per round, before the messages', 'each' => 'Before every message'];
 
 function ticker_defaults(): array
 {
@@ -26,7 +29,57 @@ function ticker_defaults(): array
         'messages' => ['Welcome! Open Monday–Friday 07–18', 'Free Wi-Fi in the whole building'],
         'separator' => '•', 'font' => 'sans', 'bold' => true, 'size' => 0.55, 'speed' => 3.0, 'direction' => 'left',
         'color' => '#ffffff', 'background' => '#111827', 'transparent' => false, 'accent' => '#f59e0b', 'label' => '',
+        'picture' => 0, 'picture_size' => 0.85, 'picture_at' => 'start',
     ];
+}
+
+/** Image media items a ticker can scroll: id => name. */
+function ticker_picture_choices(): array
+{
+    $out = [];
+    foreach (q("SELECT id, name FROM media WHERE type = 'image' ORDER BY name COLLATE NOCASE") as $r) {
+        $out[(int)$r['id']] = $r['name'];
+    }
+    return $out;
+}
+
+/** The image media item a design scrolls: [file path, width / height], or null. */
+function ticker_picture_source(array $d): ?array
+{
+    $m = $d['picture'] ? q1("SELECT id, entry FROM media WHERE id = ? AND type = 'image'", [$d['picture']]) : null;
+    $file = $m && $m['entry'] ? media_dir((int)$m['id']) . '/' . $m['entry'] : null;
+    if (!$file || !is_file($file)) {
+        return null;
+    }
+    return [$file, ticker_picture_ratio($file)];
+}
+
+/**
+ * The picture for the editor's live preview, whose page has the ticker's own folder as its base
+ * (media.php/<id>/): the image in the library, or the ticker's own copy when that image was deleted.
+ */
+function ticker_preview_picture(int $id, array $d): ?array
+{
+    if ($source = ticker_picture_source($d)) {
+        $rel = substr($source[0], strlen(PP_MEDIA) + 1);
+        return ['../' . str_replace('%2F', '/', rawurlencode(str_replace('\\', '/', $rel))), $source[1]];
+    }
+    $own = $d['picture'] ? (glob(media_dir($id) . '/picture.*') ?: [null])[0] : null;
+    return $own ? [basename($own), ticker_picture_ratio($own)] : null;
+}
+
+function ticker_picture_ratio(string $file): float
+{
+    $s = @getimagesize($file);
+    if ($s && $s[0] > 0 && $s[1] > 0) {
+        return round($s[0] / $s[1], 4);
+    }
+    // SVG: the viewBox or width/height of the root element.
+    $svg = (string)@file_get_contents($file, false, null, 0, 4096);
+    if (preg_match('/viewBox\s*=\s*["\'][\d.\-]+[\s,]+[\d.\-]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i', $svg, $v) && (float)$v[2] > 0) {
+        return round((float)$v[1] / (float)$v[2], 4);
+    }
+    return 1.0;
 }
 
 /** A complete, valid design from (possibly partial or posted) data. */
@@ -62,6 +115,9 @@ function ticker_design(array $d): array
         'transparent' => !empty($d['transparent']),
         'accent' => text_color($d['accent'] ?? '', $def['accent']),
         'label' => mb_substr(trim((string)($d['label'] ?? '')), 0, 40),
+        'picture' => max(0, (int)($d['picture'] ?? 0)),
+        'picture_size' => $num($d['picture_size'] ?? 0, PP_TICKER_PICTURE_SIZES, $def['picture_size']),
+        'picture_at' => text_pick($d['picture_at'] ?? '', PP_TICKER_PICTURE_AT, 'start'),
     ];
 }
 
@@ -76,8 +132,11 @@ function ticker_media_design(array $m): array
     return ticker_design((array)json_decode((string)($m['design'] ?? ''), true));
 }
 
-/** The page for a design. $fontUrl: where an uploaded font is loaded from (see text_media_html). */
-function ticker_media_html(array $d, ?string $fontUrl = null): string
+/**
+ * The page for a design. $fontUrl: where an uploaded font is loaded from (see text_media_html).
+ * $picture: [url, width / height] of the picture that scrolls with the messages, or null for none.
+ */
+function ticker_media_html(array $d, ?string $fontUrl = null, ?array $picture = null): string
 {
     $d = ticker_design($d);
     $family = PP_TEXT_FONTS[$d['font']][1] ?? PP_TEXT_FONTS['sans'][1];
@@ -95,16 +154,22 @@ function ticker_media_html(array $d, ?string $fontUrl = null): string
         . 'will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}'
         . '.c{display:flex;align-items:center;flex:none;height:100%}'
         . '.m,.s{flex:none}.s{color:' . $d['accent'] . ';padding:0 .7em}.g{flex:none;width:2em}'
+        . '.p{flex:none;display:block}'
         . '#src{display:none}'
         . '#l{position:absolute;top:0;bottom:0;left:0;z-index:1;display:flex;align-items:center;padding:0 .6em;'
         . 'background:' . $d['accent'] . ';font-weight:700;white-space:nowrap}';
-    $copy = '';
+    // The picture is sized by the script (a share of the zone height, its width from its proportions), so the
+    // strip has its full length before the picture has loaded.
+    $sep = $d['separator'] === '' ? '<span class="g"></span>' : '<span class="s">' . h($d['separator']) . '</span>';
+    $img = $picture ? '<img class="p" src="' . h($picture[0]) . '" data-r="' . $picture[1] . '" alt="">' : '';
+    $copy = $img !== '' && ($d['picture_at'] === 'start' || !$d['messages']) ? $img . $sep : '';
     foreach ($d['messages'] as $m) {
-        $copy .= '<span class="m">' . h($m) . '</span>'
-            . ($d['separator'] === '' ? '<span class="g"></span>' : '<span class="s">' . h($d['separator']) . '</span>');
+        $copy .= ($d['picture_at'] === 'each' ? $img . ($img !== '' ? '<span class="g"></span>' : '') : '')
+            . '<span class="m">' . h($m) . '</span>' . $sep;
     }
     $label = $d['label'] !== '' ? '<div id="l">' . h($d['label']) . '</div>' : '';
-    $cfg = json_encode(['size' => $d['size'], 'speed' => $d['speed'], 'dir' => $d['direction'] === 'right' ? -1 : 1]);
+    $cfg = json_encode(['size' => $d['size'], 'speed' => $d['speed'], 'dir' => $d['direction'] === 'right' ? -1 : 1,
+        'picture' => $d['picture_size']]);
     return "<!doctype html>\n<html><head><meta charset=\"utf-8\">\n<!-- Made with the PiPusher ticker editor: edit it there, changes made here are overwritten. -->\n"
         . "<style>$css</style></head><body>\n<div id=\"v\"><div id=\"t\"></div></div>$label\n<div id=\"src\">$copy</div>\n"
         . "<script>var PP_TICKER = $cfg;\n" . PP_TICKER_JS . "</script>\n</body></html>\n";
@@ -140,6 +205,11 @@ const PP_TICKER_JS = <<<'JS'
     v.style.left = label ? label.offsetWidth + 'px' : '0';
     var step = Math.max(1, Math.round(font * C.speed / hz));
     pps = step * hz;
+    var pics = src.getElementsByTagName('img'), ph = Math.max(1, Math.round(h * C.picture));
+    for (var p = 0; p < pics.length; p++) {
+      pics[p].style.height = ph + 'px';
+      pics[p].style.width = Math.max(1, Math.round(ph * (parseFloat(pics[p].getAttribute('data-r')) || 1))) + 'px';
+    }
     t.style.animation = 'none';
     t.innerHTML = '';
     var one = document.createElement('div');
@@ -187,12 +257,28 @@ const PP_TICKER_JS = <<<'JS'
 })();
 JS;
 
-/** Writes the design and its index.html, with a copy of its uploaded font. */
+/**
+ * Writes the design and its index.html, with copies of its uploaded font and its picture. A picture whose image
+ * was deleted from the media library stays in use through the ticker's own copy.
+ */
 function save_ticker_media(int $id, array $design): void
 {
     $design = ticker_design($design);
-    $fontUrl = design_media_font($id, $design);
-    file_put_contents(media_dir($id) . '/index.html', ticker_media_html($design, $fontUrl));
+    $dir = media_dir($id);
+    $source = ticker_picture_source($design);
+    $old = $design['picture'] && !$source ? (glob($dir . '/picture.*') ?: [null])[0] : null;
+    $keep = $old ? [basename($old), file_get_contents($old)] : null;
+    $fontUrl = design_media_font($id, $design); // removes everything but index.html and the font
+    $picture = null;
+    if ($source) {
+        $name = 'picture.' . strtolower(pathinfo($source[0], PATHINFO_EXTENSION) ?: 'img');
+        copy($source[0], $dir . '/' . $name);
+        $picture = [$name, $source[1]];
+    } elseif ($keep) {
+        file_put_contents($dir . '/' . $keep[0], $keep[1]);
+        $picture = [$keep[0], ticker_picture_ratio($dir . '/' . $keep[0])];
+    }
+    file_put_contents($dir . '/index.html', ticker_media_html($design, $fontUrl, $picture));
     x('UPDATE media SET design = ? WHERE id = ?', [json_encode($design, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $id]);
     reindex_media($id);
 }

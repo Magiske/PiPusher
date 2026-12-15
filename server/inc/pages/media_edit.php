@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Content-Type: text/html; charset=utf-8');
         $design = ticker_design_from_post($_POST);
         $font = text_design_font($design);
-        echo ticker_media_html($design, $font ? '../fonts/' . $font['file'] : null);
+        echo ticker_media_html($design, $font ? '../fonts/' . $font['file'] : null, ticker_preview_picture($id, $design));
         exit;
     }
     if ($do === 'render' && $m['type'] === 'clock') {

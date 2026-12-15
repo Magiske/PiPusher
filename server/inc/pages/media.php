@@ -62,6 +62,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'ticker_new') {
         $mid = create_ticker_media(trim((string)$_POST['name']) ?: 'New ticker', ticker_defaults(), $target);
         redirect(url(['p' => 'media_edit', 'id' => $mid]));
+    } elseif ($do === 'picture_ticker_new') {
+        // The picture alone, scrolling with a gap between the repeats.
+        $design = ['messages' => [], 'separator' => '', 'picture' => (int)($_POST['picture'] ?? 0)] + ticker_defaults();
+        $mid = create_ticker_media(trim((string)$_POST['name']) ?: 'Picture ticker', $design, $target);
+        redirect(url(['p' => 'media_edit', 'id' => $mid]));
     } elseif ($do === 'clock_new') {
         $mid = create_clock_media(trim((string)$_POST['name']) ?: 'Clock & weather', clock_defaults(), $target);
         redirect(url(['p' => 'media_edit', 'id' => $mid]));
@@ -243,7 +248,7 @@ page_header($current ? $current['name'] : 'Media', 'media');
 <?php endif; ?>
 
 <details class="card add-media" <?= !$items && !$subfolders && $search === '' ? 'open' : '' ?>>
-  <summary><strong>＋ Add media<?= $current ? ' to “' . h($current['name']) . '”' : '' ?></strong> <span class="muted small">upload files, make a text, ticker, clock, colour or HTML page, or add a link</span></summary>
+  <summary><strong>＋ Add media<?= $current ? ' to “' . h($current['name']) . '”' : '' ?></strong> <span class="muted small">upload files, make a text, ticker, picture ticker, clock, colour or HTML page, or add a link</span></summary>
   <div class="grid-3">
     <form method="post" enctype="multipart/form-data" class="stack">
       <?= csrf_field() ?><input type="hidden" name="do" value="upload"><input type="hidden" name="folder_id" value="<?= $folderId ?>">
@@ -271,6 +276,17 @@ page_header($current ? $current['name'] : 'Media', 'media');
       <p class="muted small">Messages that scroll across a zone, smoothly even on a Raspberry Pi or TV. Best in a
         wide, low zone such as a footer.</p>
       <button class="btn btn-primary">Create and edit</button>
+    </form>
+    <form method="post" class="stack">
+      <?= csrf_field() ?><input type="hidden" name="do" value="picture_ticker_new"><input type="hidden" name="folder_id" value="<?= $folderId ?>">
+      <h3>New picture ticker</h3>
+      <label>Name <input name="name" required placeholder="Sponsor logos"></label>
+      <?php if ($tickerPictures = ticker_picture_choices()): ?>
+      <label>Picture <select name="picture"><?= select_options($tickerPictures, '') ?></select></label>
+      <?php endif; ?>
+      <p class="muted small">A picture from the media library (logos, a banner) that scrolls across a zone just like a
+        ticker. Messages can be added to it later.<?= $tickerPictures ? '' : ' Upload a picture first.' ?></p>
+      <button class="btn btn-primary"<?= $tickerPictures ? '' : ' disabled' ?>>Create and edit</button>
     </form>
     <form method="post" class="stack">
       <?= csrf_field() ?><input type="hidden" name="do" value="clock_new"><input type="hidden" name="folder_id" value="<?= $folderId ?>">

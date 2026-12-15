@@ -12,16 +12,32 @@ $fonts = text_font_choices();
 if (!isset($fonts[$d['font']])) {
     $fonts[$d['font']] = 'Removed font (kept until you choose another)';
 }
+$pictures = ticker_picture_choices();
+if ($d['picture'] && !isset($pictures[$d['picture']])) {
+    $pictures[$d['picture']] = 'Deleted picture (kept until you choose another)';
+}
 ?>
 <fieldset class="text-group">
   <legend>Messages</legend>
-  <textarea name="messages" rows="5" placeholder="One message per line"><?= h(implode("\n", $d['messages'])) ?></textarea>
+  <textarea name="messages" rows="5" placeholder="One message per line (empty: only the picture scrolls)"><?= h(implode("\n", $d['messages'])) ?></textarea>
   <p class="muted small">One message per line. They scroll past one after another, with the separator between them, and start over.</p>
   <div class="row wrap align-end">
     <label>Separator <select name="separator"><?= $opts(PP_TICKER_SEPARATORS, $d['separator']) ?></select></label>
     <label>Label <input name="label" value="<?= h($d['label']) ?>" maxlength="40" placeholder="Optional, e.g. NEWS"></label>
   </div>
   <p class="muted small">The label stays at the left end of the ticker while the messages scroll past it.</p>
+</fieldset>
+
+<fieldset class="text-group">
+  <legend>Picture</legend>
+  <div class="row wrap align-end">
+    <label>Picture <select name="picture"><?= $opts([0 => 'None'] + $pictures, (string)$d['picture']) ?></select></label>
+    <label>Height <select name="picture_size"><?= $opts(PP_TICKER_PICTURE_SIZES, (string)(float)$d['picture_size']) ?></select></label>
+    <label>Where <select name="picture_at"><?= $opts(PP_TICKER_PICTURE_AT, $d['picture_at']) ?></select></label>
+  </div>
+  <p class="muted small">A picture from the media library (a logo, a banner, a row of icons) scrolls past with the
+    messages. Leave the messages empty to scroll only the picture. A wide picture with a transparent background
+    (PNG or SVG) looks best.<?= $pictures ? '' : ' <a href="' . url(['p' => 'media']) . '">Upload a picture</a> first.' ?></p>
 </fieldset>
 
 <fieldset class="text-group">
