@@ -18,7 +18,8 @@ const PP_TICKER_SEPARATORS = ['•' => '•  dot', '★' => '★  star', '◆' =
 // Text height as a share of the zone height.
 const PP_TICKER_SIZES = ['0.4' => 'Small', '0.55' => 'Medium', '0.7' => 'Large', '0.85' => 'Extra large'];
 // Speed in text heights per second (the scroll speed follows the text size, so it looks the same on every screen).
-const PP_TICKER_SPEEDS = ['1.2' => 'Very slow', '2' => 'Slow', '3' => 'Normal', '4.5' => 'Fast', '6.5' => 'Very fast'];
+// Ultra slow is half of very slow (see the engine: it moves the same steps half as often).
+const PP_TICKER_SPEEDS = ['0.6' => 'Ultra slow', '1.2' => 'Very slow', '2' => 'Slow', '3' => 'Normal', '4.5' => 'Fast', '6.5' => 'Very fast'];
 // Picture height as a share of the zone height.
 const PP_TICKER_PICTURE_SIZES = ['1' => 'Full height', '0.85' => 'Large', '0.7' => 'Medium', '0.55' => 'Small'];
 const PP_TICKER_PICTURE_AT = ['start' => 'Once per round, before the messages', 'each' => 'Before every message'];
@@ -29,7 +30,7 @@ function ticker_defaults(): array
         'messages' => ['Welcome! Open Monday–Friday 07–18', 'Free Wi-Fi in the whole building'],
         'separator' => '•', 'font' => 'sans', 'bold' => true, 'size' => 0.55, 'speed' => 3.0, 'direction' => 'left',
         'color' => '#ffffff', 'background' => '#111827', 'transparent' => false, 'accent' => '#f59e0b', 'label' => '',
-        'picture' => 0, 'picture_size' => 0.85, 'picture_at' => 'start',
+        'picture' => 0, 'picture_size' => 0.85, 'picture_at' => 'start', 'scale' => 100, 'once' => false,
     ];
 }
 
@@ -118,13 +119,17 @@ function ticker_design(array $d): array
         'picture' => max(0, (int)($d['picture'] ?? 0)),
         'picture_size' => $num($d['picture_size'] ?? 0, PP_TICKER_PICTURE_SIZES, $def['picture_size']),
         'picture_at' => text_pick($d['picture_at'] ?? '', PP_TICKER_PICTURE_AT, 'start'),
+        // Text and picture size in % of the chosen sizes (both stay within the zone height).
+        'scale' => max(25, min(200, (int)round((float)($d['scale'] ?? 100)))),
+        // Scroll the content through once each time the layout starts, then show only the background.
+        'once' => !empty($d['once']),
     ];
 }
 
 /** The design posted by the editor form. */
 function ticker_design_from_post(array $p): array
 {
-    return ticker_design(['bold' => !empty($p['bold']), 'transparent' => !empty($p['transparent'])] + $p);
+    return ticker_design(['bold' => !empty($p['bold']), 'transparent' => !empty($p['transparent']), 'once' => !empty($p['once'])] + $p);
 }
 
 function ticker_media_design(array $m): array
@@ -168,8 +173,9 @@ function ticker_media_html(array $d, ?string $fontUrl = null, ?array $picture = 
             . '<span class="m">' . h($m) . '</span>' . $sep;
     }
     $label = $d['label'] !== '' ? '<div id="l">' . h($d['label']) . '</div>' : '';
-    $cfg = json_encode(['size' => $d['size'], 'speed' => $d['speed'], 'dir' => $d['direction'] === 'right' ? -1 : 1,
-        'picture' => $d['picture_size']]);
+    $k = $d['scale'] / 100;
+    $cfg = json_encode(['size' => min(1, $d['size'] * $k), 'speed' => $d['speed'] < 1 ? 1.2 : $d['speed'], 'half' => $d['speed'] < 1,
+        'dir' => $d['direction'] === 'right' ? -1 : 1, 'picture' => min(1, $d['picture_size'] * $k), 'once' => $d['once']]);
     return "<!doctype html>\n<html><head><meta charset=\"utf-8\">\n<!-- Made with the PiPusher ticker editor: edit it there, changes made here are overwritten. -->\n"
         . "<style>$css</style></head><body>\n<div id=\"v\"><div id=\"t\"></div></div>$label\n<div id=\"src\">$copy</div>\n"
         . "<script>var PP_TICKER = $cfg;\n" . PP_TICKER_JS . "</script>\n</body></html>\n";
@@ -182,8 +188,18 @@ const PP_TICKER_JS = <<<'JS'
   var src = document.getElementById('src'), label = document.getElementById('l');
   var style = document.createElement('style');
   document.head.appendChild(style);
-  var hz = 60, width = 0, pps = 0, gen = 0, timer = null;
+  var hz = 60, width = 0, gen = 0, timer = null, run = null;
   if (!src.firstChild) return;
+
+  // How the strip moves at this text size: jumps of step pixels every `every` display frames. Whole pixels, and
+  // every frame the same distance where the speed allows; slower than a pixel a frame it moves 1 pixel at a time.
+  // Ultra slow (half) is very slow moving the same jumps half as often (or half as far).
+  function motion(font) {
+    var raw = font * C.speed / hz, step = 1, every = 1;
+    if (raw >= 1) step = Math.round(raw); else every = 1 / raw;
+    if (C.half) { if (step % 2 === 0) step /= 2; else every *= 2; }
+    return { step: step, every: every, pps: step * hz / every };
+  }
 
   // How far along the loop the strip is now, 0..1, to keep the position when the strip is rebuilt.
   function progress() {
@@ -203,8 +219,7 @@ const PP_TICKER_JS = <<<'JS'
     var font = Math.max(8, Math.round(h * C.size));
     document.body.style.fontSize = font + 'px';
     v.style.left = label ? label.offsetWidth + 'px' : '0';
-    var step = Math.max(1, Math.round(font * C.speed / hz));
-    pps = step * hz;
+    var mo = motion(font), step = mo.step;
     var pics = src.getElementsByTagName('img'), ph = Math.max(1, Math.round(h * C.picture));
     for (var p = 0; p < pics.length; p++) {
       pics[p].style.height = ph + 'px';
@@ -218,13 +233,33 @@ const PP_TICKER_JS = <<<'JS'
     t.appendChild(one);
     width = Math.ceil(Math.ceil(one.getBoundingClientRect().width) / step) * step;
     one.style.width = width + 'px';
-    // Enough copies to cover the window while one copy scrolls out of it.
-    for (var i = Math.ceil(v.clientWidth / width); i > 0; i--) t.appendChild(one.cloneNode(true));
-    var name = 'pp-tick' + (++gen), a = C.dir > 0 ? 0 : -width, b = C.dir > 0 ? -width : 0;
+    var name = 'pp-tick' + (++gen), a, b, dist, tail;
+    if (C.once) {
+      // Once: in from the edge, through the window and out the other side, then the zone stays empty.
+      var vw = v.clientWidth;
+      dist = Math.ceil((vw + width) / step) * step;
+      a = C.dir > 0 ? vw : -width;
+      b = C.dir > 0 ? vw - dist : dist - width;
+    } else {
+      // Enough copies to cover the window while one copy scrolls out of it.
+      for (var i = Math.ceil(v.clientWidth / width); i > 0; i--) t.appendChild(one.cloneNode(true));
+      dist = width;
+      a = C.dir > 0 ? 0 : -width;
+      b = C.dir > 0 ? -width : 0;
+    }
     style.textContent = '@keyframes ' + name + '{from{transform:translate3d(' + a + 'px,0,0)}to{transform:translate3d(' + b + 'px,0,0)}}';
     void t.offsetWidth;
-    var dur = width / pps;
-    t.style.animation = name + ' ' + dur + 's linear ' + (-at * dur).toFixed(3) + 's infinite';
+    var dur = dist / mo.pps, timing = mo.every === 1 ? 'linear' : 'steps(' + dist / step + ')';
+    if (C.once) {
+      // Keep how far along the run is when the strip is rebuilt (resize, font loaded, refresh rate measured).
+      var now = Date.now(), f = run ? Math.min(1, (now - run.t) / 1000 / run.dur) : 0;
+      run = { t: now - f * dur * 1000, dur: dur };
+      at = f;
+      tail = ' 1 forwards';
+    } else {
+      tail = ' infinite';
+    }
+    t.style.animation = name + ' ' + dur + 's ' + timing + ' ' + (-at * dur).toFixed(3) + 's' + tail;
   }
 
   function later() { clearTimeout(timer); timer = setTimeout(build, 250); }
@@ -253,6 +288,10 @@ const PP_TICKER_JS = <<<'JS'
   build();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(build);
   window.addEventListener('resize', later);
+  // The player tells its pages when their layout starts a run: a ticker that plays once starts again.
+  window.addEventListener('message', function (e) {
+    if (C.once && e.data === 'pp-layout-run') { run = null; build(); }
+  });
   setTimeout(measure, 500);
 })();
 JS;

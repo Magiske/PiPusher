@@ -45,6 +45,7 @@ if ($d['picture'] && !isset($pictures[$d['picture']])) {
   <div class="row wrap align-end">
     <label>Font <select name="font"><?= $opts($fonts, $d['font']) ?></select></label>
     <label>Text size <select name="size"><?= $opts(PP_TICKER_SIZES, (string)(float)$d['size']) ?></select></label>
+    <label title="Makes the text and the picture larger or smaller (25–200 %); they never get taller than the zone">Scale % <input type="number" name="scale" min="25" max="200" step="5" value="<?= (int)$d['scale'] ?>" style="width:5em"></label>
     <label class="check"><input type="checkbox" name="bold" value="1" <?= $d['bold'] ? 'checked' : '' ?>> Bold</label>
   </div>
   <div class="row wrap align-end">
@@ -61,7 +62,10 @@ if ($d['picture'] && !isset($pictures[$d['picture']])) {
   <div class="row wrap align-end">
     <label>Speed <select name="speed"><?= $opts(PP_TICKER_SPEEDS, (string)(float)$d['speed']) ?></select></label>
     <label>Direction <select name="direction"><?= $opts(['left' => 'Right to left ←', 'right' => 'Left to right →'], $d['direction']) ?></select></label>
+    <label class="check"><input type="checkbox" name="once" value="1" <?= $d['once'] ? 'checked' : '' ?>> Play once per layout run</label>
   </div>
   <p class="muted small">The speed follows the text size, so the ticker looks the same on every screen. Give the
-    ticker a long duration in the playlist (or make it the zone's only item): it then keeps scrolling without restarting.</p>
+    ticker a long duration in the playlist (or make it the zone's only item): it then keeps scrolling without restarting.
+    Play once: the content scrolls in, through and out one time each time the layout comes on screen, then only the
+    background shows until the layout's next run.</p>
 </fieldset>

@@ -429,6 +429,8 @@
     }
     this.idx = pick;
     var e = this.seq[pick];
+    // The same layout again: it stays on screen, but its pages hear that a new run starts.
+    if (this.shown && this.shown.layoutId === e.layout && this.shown.visible) layoutRun(this.shown);
     this.show(e.layout);
     if (el.length < 2 && !e.frequency) return;
     // The entry's time starts once its layout is on screen, not while it loads.
@@ -494,6 +496,7 @@
       clearTimeout(shown.limit);
       void shown.stage.offsetWidth;
       shown.stage.classList.add('pp-in');
+      layoutRun(shown);
       if (shown.onVisible) shown.onVisible();
       if (old) {
         old.stage.classList.add('pp-out');
@@ -509,6 +512,14 @@
     shown.limit = setTimeout(swap, LOAD_LIMIT);
     layoutReady();
   };
+
+  // Tells the pages in a layout that it starts a run (a ticker set to play once starts again).
+  function layoutRun(shown) {
+    var frames = shown.stage.getElementsByTagName('iframe');
+    for (var i = 0; i < frames.length; i++) {
+      try { frames[i].contentWindow.postMessage('pp-layout-run', '*'); } catch (e) {}
+    }
+  }
 
   // Tell the local agent which layout is on screen (status + upright screenshots).
   function report(layout) {
