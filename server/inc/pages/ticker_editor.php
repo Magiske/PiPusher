@@ -33,11 +33,13 @@ if ($d['picture'] && !isset($pictures[$d['picture']])) {
   <div class="row wrap align-end">
     <label>Picture <select name="picture"><?= $opts([0 => 'None'] + $pictures, (string)$d['picture']) ?></select></label>
     <label>Height <select name="picture_size"><?= $opts(PP_TICKER_PICTURE_SIZES, (string)(float)$d['picture_size']) ?></select></label>
+    <label title="Makes only the picture larger or smaller (25–200 % of its height); it never gets taller than the zone">Scale % <input type="number" name="picture_scale" min="25" max="200" step="5" value="<?= (int)$d['picture_scale'] ?>" style="width:5em"></label>
     <label>Where <select name="picture_at"><?= $opts(PP_TICKER_PICTURE_AT, $d['picture_at']) ?></select></label>
   </div>
   <p class="muted small">A picture from the media library (a logo, a banner, a row of icons) scrolls past with the
     messages. Leave the messages empty to scroll only the picture. A wide picture with a transparent background
-    (PNG or SVG) looks best.<?= $pictures ? '' : ' <a href="' . url(['p' => 'media']) . '">Upload a picture</a> first.' ?></p>
+    (PNG or SVG) looks best. Scale % here resizes only the picture; Scale % under Look resizes the text and the
+    picture together.<?= $pictures ? '' : ' <a href="' . url(['p' => 'media']) . '">Upload a picture</a> first.' ?></p>
 </fieldset>
 
 <fieldset class="text-group">

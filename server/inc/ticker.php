@@ -30,7 +30,7 @@ function ticker_defaults(): array
         'messages' => ['Welcome! Open Monday–Friday 07–18', 'Free Wi-Fi in the whole building'],
         'separator' => '•', 'font' => 'sans', 'bold' => true, 'size' => 0.55, 'speed' => 3.0, 'direction' => 'left',
         'color' => '#ffffff', 'background' => '#111827', 'transparent' => false, 'accent' => '#f59e0b', 'label' => '',
-        'picture' => 0, 'picture_size' => 0.85, 'picture_at' => 'start', 'scale' => 100, 'once' => false,
+        'picture' => 0, 'picture_size' => 0.85, 'picture_at' => 'start', 'scale' => 100, 'picture_scale' => 100, 'once' => false,
     ];
 }
 
@@ -121,6 +121,8 @@ function ticker_design(array $d): array
         'picture_at' => text_pick($d['picture_at'] ?? '', PP_TICKER_PICTURE_AT, 'start'),
         // Text and picture size in % of the chosen sizes (both stay within the zone height).
         'scale' => max(25, min(200, (int)round((float)($d['scale'] ?? 100)))),
+        // The picture's own size in % of its chosen height, on top of scale.
+        'picture_scale' => max(25, min(200, (int)round((float)($d['picture_scale'] ?? 100)))),
         // Scroll the content through once each time the layout starts, then show only the background.
         'once' => !empty($d['once']),
     ];
@@ -175,7 +177,7 @@ function ticker_media_html(array $d, ?string $fontUrl = null, ?array $picture = 
     $label = $d['label'] !== '' ? '<div id="l">' . h($d['label']) . '</div>' : '';
     $k = $d['scale'] / 100;
     $cfg = json_encode(['size' => min(1, $d['size'] * $k), 'speed' => $d['speed'] < 1 ? 1.2 : $d['speed'], 'half' => $d['speed'] < 1,
-        'dir' => $d['direction'] === 'right' ? -1 : 1, 'picture' => min(1, $d['picture_size'] * $k), 'once' => $d['once']]);
+        'dir' => $d['direction'] === 'right' ? -1 : 1, 'picture' => min(1, $d['picture_size'] * $k * $d['picture_scale'] / 100), 'once' => $d['once']]);
     return "<!doctype html>\n<html><head><meta charset=\"utf-8\">\n<!-- Made with the PiPusher ticker editor: edit it there, changes made here are overwritten. -->\n"
         . "<style>$css</style></head><body>\n<div id=\"v\"><div id=\"t\"></div></div>$label\n<div id=\"src\">$copy</div>\n"
         . "<script>var PP_TICKER = $cfg;\n" . PP_TICKER_JS . "</script>\n</body></html>\n";
